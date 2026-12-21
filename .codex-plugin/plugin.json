@@ -1,0 +1,25 @@
+{
+  "name": "pulumi-testing",
+  "version": "0.1.0",
+  "description": "Unit, mock and integration tests for Pulumi Python programs and components: strict recording mocks, resource-option checks, before/after lifecycle tests, Automation API on throwaway stacks, coverage and mutation testing.",
+  "skills": "./skills/",
+  "author": {
+    "name": "Sergey Neboshinskiy",
+    "url": "https://github.com/ergSey"
+  },
+  "homepage": "https://github.com/ergSey/pulumi-testing-skill",
+  "repository": "https://github.com/ergSey/pulumi-testing-skill",
+  "license": "Apache-2.0",
+  "keywords": ["pulumi", "testing", "pytest", "mocks", "automation-api", "mutation-testing", "coverage"],
+  "interface": {
+    "displayName": "Pulumi Testing",
+    "shortDescription": "Test Pulumi infrastructure code with pytest, mocks and throwaway stacks",
+    "developerName": "Sergey Neboshinskiy",
+    "category": "Coding",
+    "defaultPrompt": [
+      "Use $pulumi-testing to write tests for this Pulumi component",
+      "Use $pulumi-testing to audit the tests of this Pulumi project",
+      "Use $pulumi-testing to set up an integration test with the Automation API"
+    ]
+  }
+}

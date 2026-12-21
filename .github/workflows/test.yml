@@ -1,0 +1,58 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  skill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SKILL.md stays under 500 lines
+        run: test "$(wc -l < skills/pulumi-testing/SKILL.md)" -lt 500
+      - name: Manifests are valid JSON
+        run: for f in .claude-plugin/*.json .codex-plugin/*.json .agents/plugins/*.json; do python3 -m json.tool "$f" > /dev/null; done
+      - name: Example uses the published helper unchanged
+        run: |
+          cmp skills/pulumi-testing/templates/pulumi_test_mocks.py examples/aws-server-group/tests/pulumi_test_mocks.py
+          cmp skills/pulumi-testing/templates/pytest_levels.py examples/aws-server-group/tests/pytest_levels.py
+
+  example:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    defaults:
+      run:
+        working-directory: examples/aws-server-group
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - name: Unit and mock tests
+        run: python -m pytest -m "not integration" -q
+      - name: Test rules
+        run: python ../../skills/pulumi-testing/scripts/check_rules.py --style tests
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: example
+    defaults:
+      run:
+        working-directory: examples/aws-server-group
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pulumi/actions@v6
+      - run: pip install -r requirements.txt
+      - name: Throwaway stack on a local backend
+        run: PULUMI_ITEST=1 python -m pytest -m integration -q

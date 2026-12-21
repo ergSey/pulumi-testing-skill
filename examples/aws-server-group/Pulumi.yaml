@@ -1,0 +1,7 @@
+name: server-group-example
+description: EC2 server groups with image aliases, used to demonstrate the pulumi-testing skill
+runtime:
+  name: python
+  options:
+    toolchain: pip
+    virtualenv: venv

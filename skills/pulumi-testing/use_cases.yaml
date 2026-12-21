@@ -1,0 +1,11 @@
+# Queries that should activate the pulumi-testing skill
+queries:
+  - "Write unit tests with pytest for my Pulumi Python component"
+  - "How do I mock aws.ec2.get_ami in Pulumi unit tests so the test fails on unexpected invokes?"
+  - "Add a test that checks ignore_changes on my Pulumi resources"
+  - "Audit the tests of this Pulumi project and tell me which ones catch nothing"
+  - "My Pulumi mock test passes even when I break the assert inside apply"
+  - "Set up an integration test with the Pulumi Automation API that runs up, preview and destroy on a throwaway stack"
+  - "Check whether changing this Pulumi config replaces existing servers, with a before and after test"
+  - "Run mutation testing on the tests of my Pulumi component"
+  - "Raise the coverage of my Pulumi component tests and explain what stays uncovered"
