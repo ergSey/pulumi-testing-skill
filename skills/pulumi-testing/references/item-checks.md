@@ -16,11 +16,14 @@ testing with `mutmut`, see [coverage-mutation.md](coverage-mutation.md).
 - [Test runs](#test-runs)
 - [Corrupting expectations](#corrupting-expectations)
 - [Manual breaks of production code](#manual-breaks-of-production-code)
+- [Held-out exam](#held-out-exam)
 - [Removing and merging tests](#removing-and-merging-tests)
 - [Node IDs before and after](#node-ids-before-and-after)
 - [Table data before and after](#table-data-before-and-after)
 - [Probing invalid data](#probing-invalid-data)
 - [Graph probe](#graph-probe)
+- [Rehearsal on real configurations](#rehearsal-on-real-configurations)
+- [Ask the provider](#ask-the-provider)
 - [Style rules](#style-rules)
 - [Warnings](#warnings)
 - [TEST_CASES.md links](#test_casesmd-links)
@@ -219,6 +222,8 @@ by the new or changed tests, covering every applicable class from this table:
 | Value ignored in one config form | one input shape stops reading a field (single vs. multi-item group, explicit vs. automatic index): `has_idx = any(...)` -> `has_idx = config.count > 1 and any(...)` |
 | List truncated before provider | `subnet_ids=config.subnet_ids` -> `config.subnet_ids[:1]` or `[-1:]`; `for p in config.ports:` -> `config.ports[:1]` |
 | Validator checks only first item | `for addr in self.addresses:` -> `for addr in self.addresses[:1]:` |
+| Lookup outside the component | `get_ami_output(..., opts=InvokeOutputOptions(parent=self))` -> no `opts`: the lookup goes to the default region or account, while the resources go to the component's provider |
+| Missing config read as empty | `config.require_object("groups")` -> `config.get_object("groups") or []`: a lost key gives an empty program, and `pulumi up` deletes everything |
 | Mutated input | code mutates the passed-in config (`config.disk_gb = 8`) and returns it |
 | Ownership checked on one side only | check inspects only the rule source, or only one way of finding the owner (static input or computed output) |
 
@@ -258,6 +263,23 @@ tests, `2` on launch or break-file error.
   strengthen the test or propose a new scenario.
 - A launch error (the break broke imports or collection) is not a caught break: rewrite it.
 - Record the script's output table in the journal.
+
+## Held-out exam
+
+"Every break fails a test" holds only for the list the author wrote: tests are written
+with that list in mind. An exam uses a list the author has never seen. In the example of this
+skill the author's own list gave 12 of 12, two unseen lists gave 22 of 30 and 33 of 40.
+
+1. At the end of a full cycle, offer the user an exam. If they agree, another agent or
+   person writes the breaks in the `BREAKS` format. Give them the production files and the
+   break-class table; do not show them the tests, the journal, or your own breaks.
+2. Run `scripts/breaks.py` first and write "caught N of M" to the journal. Read the list and
+   the names of the missed breaks only after that.
+3. Triage every miss: close the gap with better test data or a new scenario (ask the user),
+   or leave it on purpose with a reason. An equivalent break (behaviour does not change) is
+   removed from M and named in the journal.
+4. The score on the same list after the fixes is no longer an exam. A new score needs a new
+   list.
 
 ## Removing and merging tests
 
@@ -348,8 +370,58 @@ findings and when closing such a regression.
 
 Record a `resource | before | after` table in the journal. A logical name change without an
 alias means delete-and-create. Mocks cannot prove whether the provider performs an update
-or a replace when an input changes: treat that as a hypothesis until `pulumi preview --diff`
-checks it.
+or a replace when an input changes: see [Ask the provider](#ask-the-provider).
+
+## Rehearsal on real configurations
+
+Shows what a change of production code does to the stacks that exist today: the program runs
+under the recording mocks once per `Pulumi.<stack>.yaml`, before and after the change. Use
+it for a defect fix, a refactoring, or a review of someone else's branch. A change that
+touches only tests does not need it.
+
+```bash
+python <skill>/scripts/graph_rehearsal.py "$SCRATCH/wt-base" "$SCRATCH/wt-<task>" \
+    --project <folder of Pulumi.yaml>
+```
+
+- Explain every disappeared, new, and changed resource in the journal. A URN that
+  disappears without an alias means the resource is deleted.
+- Identical code must give no differences (exit code `0`). If it does not, the graph is not
+  deterministic, which is a defect of its own.
+- The script answers invokes itself. When the code reads more than `id`, or parses the
+  answer, prepare `ANSWERS` (see `--help`).
+- Network connections from Python are refused, but files and subprocesses are not: read the
+  program before the first run.
+- It does not replace tests: it sees only the combinations that occur in the configs today.
+- Put counts and types in the journal. Resource names, addresses, and `--save` files come
+  from real configs: keep them out of prompts, issues, and public texts.
+
+## Ask the provider
+
+Mocks do not know what the provider does when an input changes. The provider plugin does:
+`Check` validates the inputs and fills in defaults, `Diff` says whether the change needs a
+replacement. No cloud, stack, or credentials are needed, and `pulumi preview` does not run.
+
+```bash
+python <skill>/scripts/ask_provider.py \
+    ~/.pulumi/plugins/resource-<name>-v<version>/pulumi-resource-<name> "$SCRATCH/question.json"
+```
+
+- Use it for before → after scenarios and for every field added to or removed from
+  `ignore_changes`. Use the plugin version from the project's requirements; if it is not
+  installed, ask the user to install it.
+- Take the inputs from the recording mocks (`inputs_by_name()`), without secrets.
+- The first line is a control with nothing changed. If it reports a replacement, the old
+  state misses fields that the cloud fills in: add the fields it names to `state`. The
+  script gives no answers until the control passes.
+- Some providers need `providerConfig` to answer `Diff`. Put only made-up credentials there.
+- In the journal and `TEST_CASES.md` write "replace according to provider <version>", not
+  "checked in the cloud". Whether `preview` is empty and whether the cloud accepts the change
+  is shown only by an integration test.
+- Checked with pulumi-aws 7.58.0 (`aws:ec2/instance:Instance`, needs `providerConfig` and
+  `"state": {"securityGroups": []}`) and pulumi-random 4.21.6. A provider may still refuse to
+  answer; then `pulumi preview --diff`, run by the user, remains.
+- The plugin opens a port on localhost; a sandbox may forbid that.
 
 ## Style rules
 

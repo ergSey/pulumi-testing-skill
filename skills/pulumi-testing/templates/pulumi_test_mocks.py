@@ -13,6 +13,8 @@ What it gives you on top of ``pulumi.runtime.set_mocks``:
 * an invoke (data source / provider function) without a prepared answer fails
   the test with ``AssertionError: Unexpected Pulumi invoke ...`` instead of
   silently returning empty or echoed data;
+* an invoke records its explicit provider, so a lookup sent to the default
+  region or account is visible;
 * URNs follow the engine rules: the stack and project passed to
   ``install_mocks`` and the full chain of parent types.
 
@@ -31,7 +33,7 @@ from pulumi.runtime.mocks import MockMonitor
 from pulumi.runtime.proto import resource_pb2
 
 ResourceRecord = namedtuple("ResourceRecord", "type name inputs")
-InvokeRecord = namedtuple("InvokeRecord", "token args")
+InvokeRecord = namedtuple("InvokeRecord", "token args provider", defaults=("",))
 
 UNEXPECTED_INVOKE = "Unexpected Pulumi invoke"
 ROOT_STACK_TYPE = "pulumi:pulumi:Stack"
@@ -73,7 +75,7 @@ class RecordingMocks(pulumi.runtime.Mocks):
         return f"{args.name}-id", state
 
     def call(self, args):
-        self.invokes.append(InvokeRecord(args.token, dict(args.args)))
+        self.invokes.append(InvokeRecord(args.token, dict(args.args), args.provider or ""))
         answer = self.invoke_answers.get(args.token)
         if answer is None:
             raise AssertionError(f"{UNEXPECTED_INVOKE} '{args.token}' with args {dict(args.args)!r}")

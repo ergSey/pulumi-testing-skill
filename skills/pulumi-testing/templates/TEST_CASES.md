@@ -18,7 +18,7 @@ What mocks cannot prove, and how to check it.
 
 | Gap | Why mocks cannot prove it | How to check |
 |---|---|---|
-| A changed field updates or replaces the resource | the provider schema decides | `pulumi preview --diff` on a stack with existing resources |
+| A changed field updates or replaces the resource | the provider schema decides | `scripts/ask_provider.py` of the skill: replace or not; an empty preview: `pulumi preview --diff` on a stack with existing resources |
 | `ignore_changes` suppresses the diff | the engine applies it; mocks only record it | `up` → change → `preview` shows no change |
 | IDs and names are valid for the provider | the test answers lookups itself | a real lookup or an integration test |
 | Values the provider computes | mocks return inputs as state | `computed_outputs` in tests; real values only after `up` |

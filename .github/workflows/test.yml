@@ -40,6 +40,8 @@ jobs:
         run: python -m pytest -m "not integration" -q
       - name: Test rules
         run: python ../../skills/pulumi-testing/scripts/check_rules.py --style tests
+      - name: Graph rehearsal finds no differences in identical code
+        run: python ../../skills/pulumi-testing/scripts/graph_rehearsal.py . .
 
   integration:
     runs-on: ubuntu-latest

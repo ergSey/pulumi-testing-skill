@@ -37,8 +37,9 @@ the same name in both places (the `name` in `Pulumi.yaml`), or every `require` f
 the default `install_mocks()` the project is `unit-project`. Find required config keys by searching the project for
 `pulumi.Config(` and `.require(`. Set `PULUMI_CONFIG` before
 `install_mocks()`, using values that satisfy lookup tables in the project. Omit the `PULUMI_CONFIG` line when the code
-under test does not read config (as in `examples/aws-server-group/tests/conftest.py`). `preview` defaults to `False`;
-see [mocks.md](mocks.md) for switching to `preview=True`.
+under test does not read config (as in `examples/aws-server-group/tests/conftest.py`). When a single test needs a
+value, set it there with `pulumi.runtime.set_all_config` (`tests/test_program.py` in the same example). `preview`
+defaults to `False`; see [mocks.md](mocks.md) for switching to `preview=True`.
 
 ## 3. Configure `pytest.ini`
 

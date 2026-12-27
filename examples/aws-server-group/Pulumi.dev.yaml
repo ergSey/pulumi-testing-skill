@@ -1,0 +1,5 @@
+config:
+  aws:region: eu-west-1
+  server-group-example:serverGroups:
+    - name: web
+      image: ubuntu_default

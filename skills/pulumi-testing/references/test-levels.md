@@ -11,6 +11,7 @@ loops, masking code, weak assertions, and redundant `parametrize` rows.
 - [Test data](#test-data)
 - [What a test must catch](#what-a-test-must-catch)
 - [Empty loop](#empty-loop)
+- [Always-green checks](#always-green-checks)
 - [Masking code](#masking-code)
 - [Skip and xfail](#skip-and-xfail)
 - [Parametrize tables](#parametrize-tables)
@@ -202,6 +203,22 @@ for old, new in runs.values():
   populated data the loop still runs and fails. Static checks (`scripts/check_rules.py`) catch it.
 - Iterating over a literal or `parametrize` data does not need a guard, because the test author fixed the collection.
 
+## Always-green checks
+
+A check that cannot fail is worse than no check: it looks like protection. Do not write these, and look for them when
+reviewing tests, especially tests written by an agent:
+
+- `ANY` in `assert`; in `assert_called_once_with` only for an argument the test leaves out on purpose;
+- `except` or `suppress` around a check: `pytest.raises` expects errors, `finally` cleans up;
+- a value compared with itself, `or True`, `assert` on a constant;
+- a hook in `conftest.py` that changes test results;
+- an expectation imported from production code (`COMPONENT_TYPE`): the break changes both sides. Write the literal. The
+  shared error prefix is the exception: its wording is not a contract.
+
+`scripts/check_rules.py` finds all but the last (rule `always-green`). It knows only these tricks, so the final word
+belongs to a break of production code: such a check stays green. A failing test is fixed by correcting its data or
+reported as a defect, never by weakening the expectation.
+
 ## Masking code
 
 When production code passes a value through a mask, checking only the final result misses bugs before the mask.
@@ -280,6 +297,13 @@ Read the matching test in `examples/aws-server-group/tests/` before writing test
   (`run_twice`), empty-loop guard, exact `changed_inputs`, and exact `options_by_name`.
 - `test_lifecycle.py::test_new_plain_ami_reaches_the_provider` — proving an intentional change is not hidden by
   `ignore_changes`.
+- `test_server_group.py::test_group_provider_serves_both_the_lookup_and_the_servers` — an explicit provider in
+  `invokes` and in `options_by_name`.
+- `test_server_group.py::test_settings_left_out_do_not_reach_the_provider` — fields left out of the config are absent
+  from the inputs, not empty.
+- `test_program.py::test_program_stops_when_the_groups_are_missing` — a lost config key stops the program.
+- `test_program.py::test_program_creates_and_exports_every_configured_group` — running `__main__.py` with a stack
+  config of two groups.
 - `test_config.py::test_rejects_invalid_config` — parametrized validation errors with `ERROR_PREFIX`, `re.escape`,
   anchors, and short case IDs.
 - `test_config.py::test_rejects_image_that_is_neither_alias_nor_ami_id` — known defect recorded as strict `xfail`

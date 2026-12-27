@@ -1,0 +1,14 @@
+config:
+  aws:region: eu-west-1
+  server-group-example:serverGroups:
+    - name: web
+      image: ubuntu_default
+      count: 3
+      instance_type: m7g.large
+      subnet_id: subnet-0aaa
+    - name: db
+      image: ami-0123456789abcdef0
+      count: 2
+      instance_type: r7g.large
+      disk_gb: 200
+      subnet_id: subnet-0bbb

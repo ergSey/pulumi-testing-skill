@@ -1,6 +1,6 @@
 {
   "name": "pulumi-testing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Unit, mock and integration tests for Pulumi Python programs and components: strict recording mocks, resource-option checks, before/after lifecycle tests, Automation API on throwaway stacks, coverage and mutation testing.",
   "skills": "./skills/",
   "author": {

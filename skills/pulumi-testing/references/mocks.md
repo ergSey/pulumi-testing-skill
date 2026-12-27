@@ -11,6 +11,7 @@ external I/O, verifying URNs or explicit providers, or switching between `previe
 - [`except` around invoke](#except-around-invoke)
 - [HTTP, email, API clients, and files](#http-email-api-clients-and-files)
 - [Mock mode: `preview=False` and stack name](#mock-mode-previewfalse-and-stack-name)
+- [Unknown values](#unknown-values)
 - [URNs and `parent`](#urns-and-parent)
 - [Explicit `provider`](#explicit-provider)
 - [Computed resource outputs](#computed-resource-outputs)
@@ -27,7 +28,7 @@ Base mocking boundaries live in [conventions.md](conventions.md) ("Mocks boundar
   `.options_by_name(resource_type)`.
 - **Invokes (data sources and provider functions):** prepare answers explicitly in the test with
   `pulumi_mocks.invoke_answers[token] = fn(args) -> dict`. Every call is recorded in `.invokes` as
-  `InvokeRecord(token, args)`, even when no answer is registered; a missing answer raises `AssertionError` starting
+  `InvokeRecord(token, args, provider)`, even when no answer is registered; a missing answer raises `AssertionError` starting
   with `UNEXPECTED_INVOKE` (`"Unexpected Pulumi invoke '<token>' with args ..."`).
 - **Provider-computed outputs** (for example, `arn`, `ownerId`, `privateIp`): prepare them with
   `pulumi_mocks.computed_outputs[resource_type] = fn(inputs) -> dict`. Resource records store only inputs.
@@ -109,7 +110,9 @@ with `UNEXPECTED_INVOKE`.
 - Make the answer depend on invoke arguments the way the provider does: known test objects resolve, and unknown ones
   raise a provider-like error. That error branch fires only when production code breaks the arguments, so it is not
   dead code.
-- Assert both the result and the recorded call arguments via `pulumi_mocks.invokes` (`InvokeRecord(token, args)`).
+- Assert both the result and the recorded call arguments via `pulumi_mocks.invokes` (`InvokeRecord(token, args)`). An
+  explicit provider is the third field, empty for the default one: a component that accepts `providers=` must send its
+  lookups there too (`tests/test_server_group.py::test_group_provider_serves_both_the_lookup_and_the_servers`).
 - Distinguish a production error from a mock failure by checking `UNEXPECTED_INVOKE not in str(exc_info.value)`.
 - Prefer `invoke_answers` over patching wrapper helpers in new tests, so the real provider lookup path stays tested.
 
@@ -178,8 +181,28 @@ above.
       install_mocks(project=project, stack=stack, preview=False)
   ```
 
-- Preview mocks do not generate unknown values. Testing unknown-value behavior is a separate scenario; ask the user
-  before adding it.
+- Preview mode alone does not make values unknown: the test sets them (see [Unknown values](#unknown-values)).
+
+## Unknown values
+
+At the first `preview`, fields the cloud fills in are unknown and `apply` on them does not run. A check inside such an
+`apply` is silently skipped, and a resource created inside it is missing from the plan. A test with a known answer cannot
+see that, and an `assert` inside the skipped `apply` leaves the test green even under `@pulumi.runtime.test`.
+
+1. During the audit, find `apply` and `Output.all` over fields that are not inputs, with a check or a resource inside.
+2. Try it in a prototype: answer with an unknown value.
+
+   ```python
+   from pulumi.runtime import rpc
+
+   pulumi_mocks.computed_outputs[SECURITY_GROUP] = lambda inputs: {"ownerId": rpc.UNKNOWN}
+   ```
+
+3. Assert "ran or did not run" outside `apply`: on the calls of a patched function or on `pulumi_mocks.names(<type>)`.
+4. If the check is skipped, that is a "Trust gaps" row ("works only during `up`") or a defect candidate: show it to the
+   user. Add a permanent test only when it is known what must happen with an unknown value.
+
+`rpc.UNKNOWN` is an internal constant of the SDK (checked with pulumi 3.271.0, in both preview modes).
 
 ## URNs and `parent`
 
@@ -237,8 +260,8 @@ sends resources to the default provider while leaving inputs unchanged.
   an explicit test fixture. Probe first to see what the module receives without an answer. Because a fake computed
   output is a test assumption, list it under "Trust gaps" in `TEST_CASES.md` (see [conventions.md](conventions.md),
   "TEST_CASES.md").
-- An `.apply(...)` check on a computed output probably does not run during `preview` of a new resource because the
-  value is still unknown. Mocks always return known values; record that under "Trust gaps" in `TEST_CASES.md`.
+- An `.apply(...)` check on a computed output does not run during `preview` of a new resource, because the value is
+  still unknown. Mocks return known values by default (see [Unknown values](#unknown-values)).
 - For generated values like `RandomPassword.result`, leaving `computed_outputs` unset drops a consumer's
   `password=pw.result` input key and turns `Output.json_dumps(...)` into `null`, which would lock in a missing
   password. Provide a non-default `result` for `random:index/randomPassword:RandomPassword` and assert that it

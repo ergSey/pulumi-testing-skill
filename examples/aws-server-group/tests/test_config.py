@@ -17,6 +17,14 @@ def test_parses_full_config_without_defaults():
 
 
 @pytest.mark.unit
+def test_optional_fields_have_documented_defaults():
+    """One small server on the default subnet, with the disk size of its image."""
+    expected = ServerGroupConfig(name="web", image="ami-0abc", count=1, instance_type="t3.micro", disk_gb=0, subnet_id="")
+
+    assert parse_config({"name": "web", "image": "ami-0abc"}) == expected
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -27,7 +35,7 @@ def test_parses_full_config_without_defaults():
         pytest.param({"count": True}, "count must be an integer >= 1, got True", id="bool-count"),
         pytest.param({"count": "2"}, "count must be an integer >= 1, got '2'", id="string-count"),
         pytest.param({"disk_gb": -1}, "disk_gb must be an integer >= 0, got -1", id="negative-disk"),
-        pytest.param({"disks": 2}, "unknown fields: disks", id="unknown-field"),
+        pytest.param({"disks": 2, "ami": "x"}, "unknown fields: ami, disks", id="unknown-fields"),
     ],
 )
 def test_rejects_invalid_config(change, message):

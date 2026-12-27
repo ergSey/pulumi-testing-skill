@@ -23,6 +23,11 @@ Bug rules (always enabled):
   without ``strict=True``, without ``raises=``, or with a ``reason=`` that does
   not start with an ID matching ``--defect-id`` (default ``[A-Z]+-\\d+``);
   imperative ``pytest.xfail()``;
+- always green: a check that cannot fail: ``ANY`` in ``assert``, a value compared
+  with itself, ``or`` with a truthy constant, ``assert`` on a constant;
+  ``suppress`` or an ``except`` that does not end with ``raise`` in a test body
+  (``try/finally`` is fine); a pytest hook that changes test results
+  (``RESULT_HOOKS``) in tests or ``conftest.py``;
 - ``@pulumi.runtime.test`` placed farther from the function than
   ``@pytest.mark.parametrize``;
 - branching (``if``, ternary, ``match``, ``while``) or fallback ``or`` over a
@@ -59,6 +64,10 @@ from pathlib import Path
 
 RESOURCE_TYPE = re.compile(r"^[a-z][a-z0-9_-]*:[A-Za-z0-9_./-]+(:[A-Za-z0-9_./-]+)+$")
 FORBIDDEN_FIXTURE_ARGS = {"monkeypatch", "mocker"}
+RESULT_HOOKS = {
+    "pytest_pyfunc_call", "pytest_report_teststatus", "pytest_runtest_call", "pytest_runtest_logreport",
+    "pytest_runtest_makereport", "pytest_runtest_protocol",
+}
 DEFAULT_DEFECT_ID = r"[A-Z]+-\d+"
 
 
@@ -162,6 +171,27 @@ def composition_checked(test, target):
     return any(ast.dump(child) == target for child in ast.walk(test))
 
 
+def always_true_reason(test):
+    """Why the assert condition can never be false, or None."""
+    if isinstance(test, (ast.Constant, ast.JoinedStr)) or (isinstance(test, ast.Tuple) and test.elts):
+        return "assert on a constant"
+    for node in ast.walk(test):
+        if (isinstance(node, ast.Name) and node.id == "ANY") or (isinstance(node, ast.Attribute) and node.attr == "ANY"):
+            return "ANY equals every value"
+        if isinstance(node, ast.Compare):
+            operands = [ast.dump(operand) for operand in (node.left, *node.comparators)]
+            if any(
+                left == right and isinstance(op, (ast.Eq, ast.Is, ast.LtE, ast.GtE))
+                for left, op, right in zip(operands, node.ops, operands[1:])
+            ):
+                return "a value is compared with itself"
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or) and any(
+            isinstance(value, ast.Constant) and value.value for value in node.values
+        ):
+            return "'or' with a truthy constant"
+    return None
+
+
 class FileChecker:
     def __init__(self, path, resource_names, pulumi_roots, defect_id_pattern, check_style):
         self.path = path
@@ -186,6 +216,8 @@ class FileChecker:
         return self.violations
 
     def check_any_node(self, node):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in RESULT_HOOKS:
+            self.report(node, "always-green", f"hook '{node.name}' changes test results")
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             if not self.check_style:
                 return
@@ -398,8 +430,25 @@ class FileChecker:
                     f"{kind} over '{collection}' without checking its composition first: passes on empty collection",
                 )
 
+    def check_always_green(self, function):
+        """Checks that cannot fail, and failures caught inside the test."""
+        hidden = "in a test hides the failure: expect errors with pytest.raises"
+        for node in ast.walk(function):
+            if isinstance(node, ast.Assert):
+                reason = always_true_reason(node.test)
+                if reason:
+                    self.report(node, "always-green", f"{reason}: the check cannot fail")
+            elif isinstance(node, ast.ExceptHandler) and not isinstance(node.body[-1], ast.Raise):
+                self.report(node, "always-green", f"except {hidden}")
+            elif isinstance(node, ast.With) and any(
+                isinstance(item.context_expr, ast.Call) and call_name(item.context_expr) == "suppress"
+                for item in node.items
+            ):
+                self.report(node, "always-green", f"suppress {hidden}")
+
     def check_test_body(self, function, parameters):
         self.check_vacuous_pass(function, parameters)
+        self.check_always_green(function)
         body = function.body[1:] if ast.get_docstring(function) is not None else function.body
         for statement in body:
             if (

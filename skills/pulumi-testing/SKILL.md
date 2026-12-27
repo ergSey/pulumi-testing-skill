@@ -109,7 +109,7 @@ Copy this checklist into your answer and tick it off:
 - [ ] 2. Audit → journal "Audit"; no code changes
 - [ ] 3. Plan with a "Catches" column and TC rows → journal "Plan"; wait for approval
 - [ ] 4. Each item: prepare and check in a worktree → patch → before/after → user decision → apply, cmp, final run → journal → wait for the user's commit
-- [ ] 5. Result: each test file on its own; coverage (~90 % guideline, reason for every uncovered line); one mutation run for information
+- [ ] 5. Result: each test file on its own; coverage (~90 % guideline, reason for every uncovered line); one mutation run for information; with the user's consent, a held-out exam
 - [ ] 6. Summary → journal; offer an independent review prompt
 ```
 
@@ -125,6 +125,9 @@ as hypotheses.
   what an `except` around them does (raise or fall back to a value); HTTP,
   file writes, secret stores; provider outputs the code reads; branches on
   `pulumi.runtime.is_dry_run()` or the stack name.
+- **`apply` on computed fields:** a check or a resource inside `apply` on an
+  output the provider fills in does not run at the first `preview`
+  ([references/mocks.md](references/mocks.md), "Unknown values").
 - **Masking code:** `except` → default, `or default`, `.get(key, default)`,
   `max`/`min`. A check behind a mask cannot see a break
   ([references/test-levels.md](references/test-levels.md)).
@@ -194,6 +197,15 @@ generate breaks such as "only the first list item reaches the provider" or
 "an extra field in `ignore_changes`", and these are the ones that reach
 production.
 
+On top of the list, when it applies:
+
+- a lifecycle scenario: ask the provider plugin whether the change replaces the
+  resource (item-checks.md, "Ask the provider");
+- production code of a project with real stack configs changes: a rehearsal on
+  those configs (item-checks.md, "Rehearsal on real configurations");
+- the end of a full cycle: an exam on breaks listed by someone other than the
+  author of the tests (item-checks.md, "Held-out exam").
+
 ## Response format
 
 After each step, report in this order:
@@ -208,7 +220,7 @@ Keep the journal for details; in chat, give the summary.
 
 ## Scripts
 
-Run them rather than read them. The four command-line scripts take paths as
+Run them rather than read them. The command-line scripts take paths as
 arguments and print `--help`; `reverse_order.py` and `dump_params.py` are pytest
 plugins loaded with `PYTHONPATH=<skill>/scripts python -m pytest -p <name>`. The
 scripts that modify files work only in a linked git worktree and refuse to run
@@ -219,10 +231,12 @@ real stack.
 |---|---|
 | `scripts/corrupt_tests.py` | corrupts one expectation in each test, checks that it fails, restores the file; shows xfail cases separately |
 | `scripts/changed_tests.py` | tests changed between a git revision and the working tree: input for corruption |
-| `scripts/check_rules.py` | "vacuous pass", skip/xfail hygiene and other bug rules; `--style` adds the default style rules |
+| `scripts/check_rules.py` | "vacuous pass", checks that cannot fail, skip/xfail hygiene and other bug rules; `--style` adds the default style rules |
 | `scripts/reverse_order.py` | pytest plugin: runs tests in reverse order to find hidden coupling |
 | `scripts/dump_params.py` | pytest plugin: dumps case parameters to JSON to compare before and after |
 | `scripts/breaks.py` | applies production breaks one at a time in temporary worktrees and shows what failed |
+| `scripts/graph_rehearsal.py` | runs the program on every `Pulumi.<stack>.yaml` under mocks in two worktrees: which resources disappear, appear or change |
+| `scripts/ask_provider.py` | asks the provider plugin "replace or not" for a changed input, with and without `ignoreChanges`; no cloud, no credentials |
 
 ## Templates
 
@@ -245,12 +259,12 @@ Read a reference when its topic comes up; skip the rest.
 - [references/setup.md](references/setup.md): installing the helper, conftest.py, `PULUMI_CONFIG`, pytest.ini.
   Read when a project has no tests yet.
 - [references/test-levels.md](references/test-levels.md): applying the norms per level, test data, what a test must
-  catch, vacuous passes, masking code, skip and xfail, tables. Read when planning or writing tests.
-- [references/mocks.md](references/mocks.md): invokes and `except` around them, external calls, preview mode, URNs
+  catch, vacuous passes, always-green checks, masking code, skip and xfail, tables. Read when planning or writing tests.
+- [references/mocks.md](references/mocks.md): invokes and `except` around them, external calls, preview mode, unknown values, URNs
   and parents, explicit providers, computed outputs, caches. Read when a mock test behaves unexpectedly or the code
   calls out.
 - [references/item-checks.md](references/item-checks.md): worktree, corruption, manual breaks and the break-class
-  table, deletions, journal. Read for every item.
+  table, held-out exam, deletions, rehearsal on real configs, asking the provider, journal. Read for every item.
 - [references/coverage-mutation.md](references/coverage-mutation.md): coverage and mutmut. Read at the end of a cycle.
 - [references/review.md](references/review.md): what to look at in review, prompts for an independent reviewer,
   triage of answers. Read when the user asks for a review.

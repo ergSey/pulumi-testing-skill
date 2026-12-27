@@ -21,7 +21,9 @@ trusting the author's journal:
 - **Required break classes.** Run every applicable class from the break-class table in
   [item-checks.md](item-checks.md#manual-breaks-of-production-code). The author's own
   break list may have omitted classes: "every break fails a test" holds only for the list
-  that was actually run.
+  that was actually run. Write your own list from the production code before reading the
+  journal, and record "caught N of M" first
+  ([item-checks.md](item-checks.md#held-out-exam)).
 - **Removals.** Every removed check names the test that catches its regression now; the
   `break | failed before | failed after` table shows no losses
   ([item-checks.md](item-checks.md#removing-and-merging-tests)).
@@ -36,7 +38,8 @@ trusting the author's journal:
 - **Test data.** Non-default values on every branch; literals instead of production
   constants; error prefix constant; `re.escape` and `$` in `match`; full URNs; every
   resource's options verified through `options_by_name`, including explicit `provider`; no
-  empty-loop pass.
+  empty-loop pass and no always-green checks
+  ([test-levels.md](test-levels.md#always-green-checks)).
 - **Value.** Every test and table row catches a distinct regression; no change-detectors or
   tautologies; test lines per production line near the guideline or explained; every
   uncovered coverage line has a reason.

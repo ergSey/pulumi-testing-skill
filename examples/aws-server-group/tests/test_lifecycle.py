@@ -2,8 +2,8 @@
 
 Mocks cannot tell whether AWS updates or replaces a server when an input
 changes. These tests prove only which inputs change and whether
-ignore_changes covers them; replacement itself is checked with
-`pulumi preview --diff` (TEST_CASES.md, "Trust gaps").
+ignore_changes covers them; replacement is a question to the provider
+(TEST_CASES.md, "Trust gaps").
 """
 
 from unittest.mock import patch
